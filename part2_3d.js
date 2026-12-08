@@ -62,16 +62,19 @@ function onBoardClick(e) {
 
 function resetGame3D() { initBoard(); sync3D(); setStatus("🔴 戰局已重置！點擊任一暗棋開始戰鬥"); }
 
-function start3D() {
-  if (typeof THREE === 'undefined') { setStatus("⚠️ 3D 引擎載入失敗，請按 Ctrl+Shift+R 重整"); return; }
+function start3D(retry = 0) {
+  if (typeof THREE === 'undefined') {
+    if (retry < 15) { setTimeout(() => start3D(retry + 1), 300); return; }
+    setStatus("⚠️ 3D 引擎載入逾時，請點下方重新整理按鈕"); return;
+  }
   const box = document.getElementById('canvasBox');
-  const w = box.clientWidth || window.innerWidth, h = box.clientHeight || (window.innerHeight - 130);
+  const w = box.clientWidth || window.innerWidth, h = box.clientHeight || (window.innerHeight - 160);
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b111e);
   camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 100);
-  const updateCam = () => { camera.position.set(Math.sin(angle)*dist, dist*0.92, Math.cos(angle)*dist); camera.lookAt(0,0,0); };
+  const updateCam = () => { camera.position.set(Math.sin(angle)*dist, dist*0.95, Math.cos(angle)*dist); camera.lookAt(0,0,0); };
   updateCam();
   renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setSize(w, h); box.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.85));
   const dl = new THREE.DirectionalLight(0xffeedd, 0.85); dl.position.set(8, 16, 10); scene.add(dl);
   const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.4, 13.8), new THREE.MeshStandardMaterial({color:0x1e293b}));
   base.position.y = -0.25; scene.add(base);
@@ -82,8 +85,9 @@ function start3D() {
   }
   raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
   const dom = renderer.domElement;
+  dom.style.touchAction = 'none';
   dom.addEventListener('pointerdown', e => { drag = false; prev = {x: e.clientX}; });
-  dom.addEventListener('pointermove', e => { if(e.buttons===1){ if(Math.abs(e.clientX-prev.x)>4) drag=true; angle -= (e.clientX-prev.x)*0.008; updateCam(); prev={x:e.clientX}; }});
+  dom.addEventListener('pointermove', e => { if(e.buttons===1 || e.pointerType==='touch'){ if(Math.abs(e.clientX-prev.x)>5) drag=true; angle -= (e.clientX-prev.x)*0.009; updateCam(); prev={x:e.clientX}; }});
   dom.addEventListener('pointerup', e => { if(!drag) onBoardClick(e); });
   dom.addEventListener('wheel', e => { dist = Math.max(9, Math.min(22, dist + e.deltaY*0.01)); updateCam(); });
   window.addEventListener('resize', () => { const nw=box.clientWidth, nh=box.clientHeight; camera.aspect=nw/nh; camera.updateProjectionMatrix(); renderer.setSize(nw,nh); });
@@ -91,18 +95,4 @@ function start3D() {
   (function loop(){ requestAnimationFrame(loop); renderer.render(scene, camera); })();
 }
 
-async function askCoach() {
-  const out = document.getElementById('coachOutput');
-  out.innerText = "📡 戰術副官正在掃描 3D 沙盤兵力並推演戰術...";
-  let red=[], blue=[];
-  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(board[r][c]&&board[r][c].rev) (board[r][c].s==='red'?red:blue).push(board[r][c].n);
-  const res = await fetch('/api/coach', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({board_summary:`紅軍明棋:${red.join('、')||'無'}｜藍軍明棋:${blue.join('、')||'無'}`}) });
-  const data = await res.json();
-  out.innerText = data.advice;
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(data.advice.replace(/[#*【】🎖️💥🏆]/g, ''));
-    u.lang = 'zh-TW'; u.rate = 1.02; window.speechSynthesis.speak(u);
-  }
-}
-window.onload = start3D;
+window.addEventListener('load', () => start3D(0));
