@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y curl && curl -fL https://githubusercontent.com -o three.min.js && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y nodejs npm && npm install three@0.128.0 && cp node_modules/three/build/three.min.js ./three.min.js && rm -rf node_modules package*.json /var/lib/apt/lists/*
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
