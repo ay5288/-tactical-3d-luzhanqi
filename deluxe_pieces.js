@@ -55,13 +55,21 @@ function sync3D() {
     const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 8, 8), new THREE.MeshStandardMaterial({ color: rimCol, metalness: 0.85, roughness: 0.2 }));
     rimMesh.rotation.set(Math.PI / 2, 0, Math.PI / 8); rimMesh.position.y = -0.06; group.add(rimMesh);
 
-    if (p.rev && p.r >= 8) {
+       if (p.rev && p.r >= 8) {
       const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9 }));
       crown.position.set(0, 0.18, -0.34); group.add(crown);
     } else if (p.rev && (p.r === 10 || p.r === 11)) {
       const core = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: p.r === 10 ? 0xf97316 : 0xef4444 }));
       core.position.set(0, 0.16, -0.34); group.add(core);
+    } else if (p.rev && p.r === 0) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a, metalness: 0.8 }));
+      pole.position.set(-0.22, 0.28, -0.22);
+      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 3), new THREE.MeshStandardMaterial({ color: p.s === 'red' ? 0xef4444 : 0x38bdf8 }));
+      flag.rotation.z = -Math.PI / 2;
+      flag.position.set(-0.05, 0.44, -0.22);
+      group.add(pole, flag);
     }
+
 
     group.position.set((c-2)*1.15, (sel && sel[0]===r && sel[1]===c) ? 0.52 : 0.18, (r-5.5)*1.08);
     group.userData = { r, c }; group.traverse(ch => { ch.userData = { r, c }; });
