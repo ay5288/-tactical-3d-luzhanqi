@@ -17,44 +17,126 @@ function launchBattle() {
   setStatus(currentMode === 'flip' ? "🎲 暗棋快戰開始！點擊任一暗棋偵察" : "🏰 經典鐵路戰役開戰！點選紅方棋子進軍");
 }
 
-function makeTex(txt, bg, bd, txtCol = '#ffffff') {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192;
+function makeTex(txt, rank, bg, bd, txtCol = '#ffffff') {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = bg; ctx.fillRect(0,0,256,192);
-  ctx.strokeStyle = bd; ctx.lineWidth = 14; ctx.strokeRect(10,10,236,172);
-  ctx.fillStyle = txtCol; ctx.font = 'bold 76px "Microsoft JhengHei", sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 128, 98);
+  // 圓形戰術徽章底盤
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+  // 外圈雙層金屬光環與戰術準星刻度
+  ctx.strokeStyle = bd; ctx.lineWidth = 14;
+  ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(128, 128, 92, 0, Math.PI * 2); ctx.stroke();
+  // 四方位戰術準星線
+  [[128,12,128,32],[128,224,128,244],[12,128,32,128],[224,128,244,128]].forEach(([x1,y1,x2,y2]) => {
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  });
+  // 中央立體漢字
+  ctx.fillStyle = txtCol; ctx.font = 'bold 82px "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, 128, rank >= 1 && rank <= 9 ? 118 : 130);
+  // 底部星級標示
+  if (rank >= 1 && rank <= 9) {
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillStyle = bd;
+    const stars = rank >= 8 ? '★★★' : (rank >= 5 ? '★★' : (rank === 1 ? '🛠️工兵' : '★'));
+    ctx.fillText(stars, 128, 184);
+  }
   return new THREE.CanvasTexture(cv);
 }
 
 function sync3D() {
   meshes.forEach(m => scene.remove(m)); meshes = [];
   rings.forEach(m => scene.remove(m)); rings = [];
+
   for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) {
     const p = board[r][c]; if (!p) continue;
-    let tex, sideCol;
+    const group = new THREE.Group();
+    let tex, bodyCol, rimCol;
+
     if (!p.rev) {
-      tex = makeTex('軍', '#334155', '#94a3b8'); sideCol = 0x1e293b;
+      tex = makeTex('軍', -1, '#1e293b', '#94a3b8', '#e2e8f0');
+      bodyCol = 0x1e293b; rimCol = 0x64748b;
     } else if (currentSkin === 'vip_gold') {
-      tex = p.s === 'red' ? makeTex(p.n, '#18181b', '#fbbf24', '#fcd34d') : makeTex(p.n, '#0f172a', '#38bdf8', '#7dd3fc');
-      sideCol = p.s === 'red' ? 0xb45309 : 0x0369a1;
+      tex = p.s === 'red' ? makeTex(p.n, p.r, '#18181b', '#fbbf24', '#fde047') : makeTex(p.n, p.r, '#090d16', '#38bdf8', '#7dd3fc');
+      bodyCol = p.s === 'red' ? 0x27272a : 0x0f172a;
+      rimCol = p.s === 'red' ? 0xf59e0b : 0x0284c7;
     } else {
-      tex = p.s === 'red' ? makeTex(p.n, '#b91c1c', '#fcd34d') : makeTex(p.n, '#1d4ed8', '#7dd3fc');
-      sideCol = p.s === 'red' ? 0x7f1d1d : 0x1e3a8a;
+      tex = p.s === 'red' ? makeTex(p.n, p.r, '#991b1b', '#fcd34d', '#ffffff') : makeTex(p.n, p.r, '#1e40af', '#7dd3fc', '#ffffff');
+      bodyCol = p.s === 'red' ? 0x7f1d1d : 0x1e3a8a;
+      rimCol = p.s === 'red' ? 0xfbbf24 : 0x38bdf8;
     }
-    const side = new THREE.MeshStandardMaterial({ color: sideCol, metalness: currentSkin === 'vip_gold' ? 0.65 : 0.25, roughness: 0.35 });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.72), [side,side,new THREE.MeshStandardMaterial({map:tex}),side,side,side]);
+
+    // 1. 八角立體軍徽主體（CylinderGeometry 8邊形打造個性切面）
+    const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, metalness: 0.55, roughness: 0.3 });
+    const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 });
+    const bodyMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.44, 0.49, 0.26, 8),
+      [bodyMat, topMat, bodyMat]
+    );
+    bodyMesh.rotation.y = Math.PI / 8;
+    group.add(bodyMesh);
+
+    // 2. 金屬護甲外環
+    const rimMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.035, 8, 8),
+      new THREE.MeshStandardMaterial({ color: rimCol, metalness: 0.85, roughness: 0.2 })
+    );
+    rimMesh.rotation.x = Math.PI / 2;
+    rimMesh.rotation.z = Math.PI / 8;
+    rimMesh.position.y = -0.06;
+    group.add(rimMesh);
+
+    // 3. 明棋專屬立體 3D 兵種浮雕（司令皇冠、炸彈/地雷引信核心、軍旗三角旗）
+    if (p.rev) {
+      if (p.r >= 8) {
+        // 司令 / 軍長：側邊立體金色皇冠徽章
+        const crown = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.11, 0),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.1 })
+        );
+        crown.position.set(0, 0.18, -0.34);
+        group.add(crown);
+      } else if (p.r === 10 || p.r === 11) {
+        // 炸彈 / 地雷：發光紅橘引信核心
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.09, 10, 10),
+          new THREE.MeshBasicMaterial({ color: p.r === 10 ? 0xf97316 : 0xef4444 })
+        );
+        core.position.set(0, 0.16, -0.34);
+        group.add(core);
+      } else if (p.r === 0) {
+        // 軍旗：立體指揮戰旗
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a }));
+        pole.position.set(-0.26, 0.25, -0.26);
+        const flag = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 3), new THREE.MeshStandardMaterial({ color: p.s === 'red' ? 0xef4444 : 0x3b82f6 }));
+        flag.rotation.z = -Math.PI / 2;
+        flag.position.set(-0.12, 0.38, -0.26);
+        group.add(pole, flag);
+      }
+    }
+
     const isSel = sel && sel[0]===r && sel[1]===c;
-    mesh.position.set((c-2)*1.15, isSel ? 0.48 : 0.18, (r-5.5)*1.08);
-    mesh.userData = {r, c};
-    scene.add(mesh); meshes.push(mesh);
+    group.position.set((c-2)*1.15, isSel ? 0.52 : 0.18, (r-5.5)*1.08);
+    // 讓所有子物件點擊時都能回傳 (r, c)
+    group.userData = { r, c };
+    group.traverse(child => { child.userData = { r, c }; });
+    scene.add(group);
+    meshes.push(group);
   }
+
   if (sel) validMoves(sel[0], sel[1]).forEach(([mr, mc]) => {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.43, 24), new THREE.MeshBasicMaterial({color: 0xfbbf24, side: THREE.DoubleSide}));
-    ring.rotation.x = -Math.PI/2; ring.position.set((mc-2)*1.15, 0.06, (mr-5.5)*1.08);
-    ring.userData = {r: mr, c: mc}; scene.add(ring); rings.push(ring);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.26, 0.45, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set((mc-2)*1.15, 0.06, (mr-5.5)*1.08);
+    ring.userData = { r: mr, c: mc };
+    scene.add(ring); rings.push(ring);
   });
 }
+
 
 function animatePieceSlide(sr, sc, tr, tc, done) {
   const m = meshes.find(x => x.userData.r === sr && x.userData.c === sc);
