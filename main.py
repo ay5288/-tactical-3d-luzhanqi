@@ -23,6 +23,7 @@ app.mount("/static", StaticFiles(directory="."), name="static")
 
 LINE_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
 LINE_SECRET = os.environ.get("LINE_CHANNEL_SECRET", "")
+ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "WAR8888")
 PUBLIC_URL = os.environ.get("RENDER_EXTERNAL_URL", "")
 
 configuration = Configuration(access_token=LINE_TOKEN)
@@ -32,6 +33,9 @@ class CoachReq(BaseModel):
     board_summary: str
     question: str = "請分析目前盤面並教我下一步怎麼走！"
 
+class VipReq(BaseModel):
+    code: str
+
 @app.api_route("/", methods=["GET", "HEAD"])
 @app.api_route("/game", methods=["GET", "HEAD"])
 async def page_game():
@@ -39,16 +43,24 @@ async def page_game():
 
 @app.post("/api/coach")
 async def api_coach(req: CoachReq):
-    advice = core.ask_tactical_coach(req.board_summary, req.question)
-    return {"advice": advice}
+    return {"advice": core.ask_tactical_coach(req.board_summary, req.question)}
+
+@app.post("/api/verify_vip")
+async def api_verify_vip(req: VipReq):
+    return core.verify_vip_pass(req.code)
+
+@app.get("/admin/gen_code")
+async def admin_gen(secret: str, tier: str = "豪華黑金VIP版"):
+    if secret != ADMIN_SECRET:
+        raise HTTPException(status_code=401, detail="密碼錯誤")
+    code = core.create_war_vip(tier)
+    return {"vip_code": code, "tier": tier, "copy_msg": f"感謝購買《3D戰術陸軍棋豪華版》！您的專屬啟動序號：【{code}】"}
 
 def make_voice_bubble(text: str):
-    if not PUBLIC_URL:
-        return None
+    if not PUBLIC_URL: return None
     try:
         clean = "".join(c for c in text if c.isalnum() or c in "，。！？、：；「」() \n")
-        if not clean.strip():
-            return None
+        if not clean.strip(): return None
         fname = f"voice_{uuid.uuid4().hex[:8]}.mp3"
         async def _gen():
             comm = edge_tts.Communicate(clean, "zh-TW-HsiaoChenNeural", rate="+5%")
@@ -62,23 +74,20 @@ def make_voice_bubble(text: str):
 
 def build_quick_reply():
     items = [
-        QuickReplyItem(action=MessageAction(label="📖 陸軍棋階級規則", text="請用簡單白話教我陸軍棋的階級大小與勝負規則")),
-        QuickReplyItem(action=MessageAction(label="💣 地雷炸彈與工兵", text="地雷、炸彈跟工兵怎麼互相剋制？")),
-        QuickReplyItem(action=MessageAction(label="⛺ 行營安全區怎麼用", text="行營安全區有什麼特別規則與戰術技巧？")),
-        QuickReplyItem(action=MessageAction(label="🏆 新手必勝3招秘訣", text="教我新手玩陸軍棋最實用的3個獲勝戰術"))
+        QuickReplyItem(action=MessageAction(label="🚄 鐵路網機動規則", text="請教我陸軍棋的鐵路網跟工兵轉彎規則")),
+        QuickReplyItem(action=MessageAction(label="💣 地雷炸彈剋制表", text="地雷、炸彈跟工兵怎麼互相剋制？")),
+        QuickReplyItem(action=MessageAction(label="👑 購買豪華VIP序號", text="如何購買豪華版黑金皮膚與VIP通行證？"))
     ]
     if PUBLIC_URL:
-        items.insert(0, QuickReplyItem(action=URIAction(label="🎮 開啟 3D 戰術陸軍棋", uri=f"{PUBLIC_URL}/game")))
+        items.insert(0, QuickReplyItem(action=URIAction(label="🎮 啟動 3D 豪華版戰場", uri=f"{PUBLIC_URL}/game")))
     return QuickReply(items=items)
 
 @app.post("/callback")
 async def callback(request: Request):
     sig = request.headers.get("X-Line-Signature", "")
     body = await request.body()
-    try:
-        handler.handle(body.decode("utf-8"), sig)
-    except InvalidSignatureError:
-        raise HTTPException(status_code=400, detail="Invalid signature")
+    try: handler.handle(body.decode("utf-8"), sig)
+    except InvalidSignatureError: raise HTTPException(status_code=400, detail="Invalid signature")
     return "OK"
 
 @handler.add(MessageEvent, message=TextMessageContent)
@@ -88,16 +97,14 @@ def handle_msg(event):
     with ApiClient(configuration) as api_client:
         line_api = MessagingApi(api_client)
         ans = core.chat_coach_line(uid, txt)
-        if PUBLIC_URL and any(k in txt for k in ["玩", "開始", "遊戲", "3D", "棋盤"]):
-            ans += f"\n\n🎮 點擊下方連結立即進入 3D 戰場對戰（含音效與語音教練）：\n{PUBLIC_URL}/game"
+        if PUBLIC_URL:
+            ans += f"\n\n🎮 進入《3D 戰術陸軍棋豪華版》：\n{PUBLIC_URL}/game"
         msgs = [TextMessage(text=ans)]
         v_msg = make_voice_bubble(ans)
-        if v_msg:
-            msgs.append(v_msg)
+        if v_msg: msgs.append(v_msg)
         msgs[-1].quick_reply = build_quick_reply()
         line_api.reply_message_with_http_info(ReplyMessageRequest(reply_token=event.reply_token, messages=msgs))
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.environ.get("PORT", 10000))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
