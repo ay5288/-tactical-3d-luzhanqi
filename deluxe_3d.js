@@ -19,8 +19,85 @@ function start3D(retry = 0) {
   scene.add(new THREE.AmbientLight(0xffedd5, 1.05));
   const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(6, 18, 10); scene.add(dl);
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.45, 14.1), new THREE.MeshStandardMaterial({ color: 0x2f3b2c, roughness: 0.4, metalness: 0.4 }));
-  base.position.y = -0.26; scene.add(base);
+    // 1. 雙層斜邊裝甲戰術沙盤底座＋香檳金邊框
+  const baseOuter = new THREE.Mesh(
+    new THREE.BoxGeometry(7.1, 0.42, 14.5),
+    new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.4, metalness: 0.65 })
+  );
+  baseOuter.position.y = -0.32;
+  scene.add(baseOuter);
+
+  const baseInner = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 0.22, 13.9),
+    new THREE.MeshStandardMaterial({ color: 0x293226, roughness: 0.55, metalness: 0.3 })
+  );
+  baseInner.position.y = -0.12;
+  scene.add(baseInner);
+
+  // 四角立體戰術雷達信號塔
+  [[-3.35, -7.05], [3.35, -7.05], [-3.35, 7.05], [3.35, 7.05]].forEach(([tx, tz]) => {
+    const tower = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.24, 0.75, 6),
+      new THREE.MeshStandardMaterial({ color: 0x44403c, metalness: 0.8, roughness: 0.2 })
+    );
+    tower.position.set(tx, 0.15, tz);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 8, 8),
+      new THREE.MeshBasicMaterial({ color: tz < 0 ? 0x38bdf8 : 0xf59e0b })
+    );
+    beacon.position.set(tx, 0.58, tz);
+    scene.add(tower, beacon);
+  });
+
+  // 2. 銀色鐵路軌道＋立體枕木細節
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.85, roughness: 0.15 });
+  [1, 5, 6, 10].forEach(rr => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.05, 0.16), railMat);
+    bar.position.set(0, 0.02, (rr-5.5)*1.08);
+    scene.add(bar);
+  });
+  [0, 4].forEach(cc => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 10.0), railMat);
+    bar.position.set((cc-2)*1.15, 0.02, 0);
+    scene.add(bar);
+  });
+
+  // 3. 個性化兵站、光雕圓環行營與堡壘大本營
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) {
+    const camp = CAMPS.has(`${r}-${c}`), hq = HQS.has(`${r}-${c}`);
+    const wx = (c-2)*1.15, wz = (r-5.5)*1.08;
+    if (camp) {
+      const tile = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.5, 0.09, 16),
+        new THREE.MeshStandardMaterial({ color: 0x15803d, metalness: 0.4, roughness: 0.3 })
+      );
+      tile.position.set(wx, 0, wz);
+      tile.userData = {r, c};
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.025, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(wx, 0.05, wz);
+      scene.add(tile, halo);
+    } else if (hq) {
+      const tile = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.48, 0.54, 0.12, 6),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.6, roughness: 0.25 })
+      );
+      tile.position.set(wx, 0.01, wz);
+      tile.userData = {r, c};
+      scene.add(tile);
+    } else {
+      const tile = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.07, 0.82),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.5 })
+      );
+      tile.position.set(wx, 0, wz);
+      tile.userData = {r, c};
+      scene.add(tile);
+    }
+  }
 
   const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 });
   [1, 5, 6, 10].forEach(rr => {
