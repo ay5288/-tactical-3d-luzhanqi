@@ -85,19 +85,71 @@ function start3D(retry = 0) {
   })();
 }
 
+let coachAudioCtx = null;
+let lastVoiceBuffer = null;
+
+function playDecodedBuffer(buf) {
+  if (!buf || !coachAudioCtx) return;
+  if (coachAudioCtx.state === 'suspended') coachAudioCtx.resume();
+  const src = coachAudioCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(coachAudioCtx.destination);
+  src.start(0);
+}
+
+function replayCoachVoice() {
+  if (lastVoiceBuffer) playDecodedBuffer(lastVoiceBuffer);
+}
+
 async function askCoach() {
   const out = document.getElementById('coachOutput');
   out.innerText = "📡 參謀長正在掃描 3D 沙盤兵力與鐵路防線...";
-  let red=[], blue=[];
-  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(board[r][c]&&board[r][c].rev) (board[r][c].s==='red'?red:blue).push(`${board[r][c].n}(${r+1},${c+1})`);
-  const res = await fetch('/api/coach', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({board_summary:`模式:${currentMode}｜紅軍:${red.join('、')||'無'}｜藍軍:${blue.join('、')||'無'}`}) });
-  const data = await res.json();
-  out.innerText = data.advice;
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(data.advice.replace(/[#*【】🎖️💥🏆]/g, ''));
-    u.lang = 'zh-TW'; u.rate = 1.02; window.speechSynthesis.speak(u);
+
+  // 在手指點擊按鈕的瞬間建立並喚醒 Web Audio API（與爆破音效完全相同的暢通通道）
+  if (!coachAudioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) coachAudioCtx = new AC();
+  }
+  if (coachAudioCtx && coachAudioCtx.state === 'suspended') {
+    await coachAudioCtx.resume();
+  }
+
+  try {
+    let red = [], blue = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c] && board[r][c].rev) {
+          (board[r][c].s === 'red' ? red : blue).push(`${board[r][c].n}(${r+1},${c+1})`);
+        }
+      }
+    }
+
+    const res = await fetch('/api/coach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        board_summary: `模式:${currentMode}｜紅軍:${red.join('、') || '無'}｜藍軍:${blue.join('、') || '無'}`
+      })
+    });
+
+    if (!res.ok) {
+      out.innerText = `⚠️ 參謀長連線異常 (${res.status})，請稍後再試`;
+      return;
+    }
+
+    const data = await res.json();
+    out.innerHTML = data.advice + (data.audio_url ? ` <button onclick="replayCoachVoice()" style="margin-left:8px; padding:2px 8px; background:#0284c7; color:#fff; border-radius:6px; font-size:12px;">🔊 重聽語音</button>` : "");
+
+    if (data.audio_url && coachAudioCtx) {
+      const mp3Res = await fetch(data.audio_url);
+      const arrayBuf = await mp3Res.arrayBuffer();
+      lastVoiceBuffer = await coachAudioCtx.decodeAudioData(arrayBuf);
+      playDecodedBuffer(lastVoiceBuffer);
+    }
+  } catch (err) {
+    out.innerText = "⚠️ 戰術副官請求失敗：" + err.message;
   }
 }
 
 window.addEventListener('load', () => start3D(0));
+
