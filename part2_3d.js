@@ -70,20 +70,8 @@ function start3D(retry = 0) {
   const box = document.getElementById('canvasBox');
   const w = box.clientWidth || window.innerWidth, h = box.clientHeight || (window.innerHeight - 160);
 
-  // 1. 清晰明亮的「烽火暮光戰場天空」漸層貼圖
-  const skyCv = document.createElement('canvas');
-  skyCv.width = 256; skyCv.height = 256;
-  const sctx = skyCv.getContext('2d');
-  const grad = sctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#1e293b'); // 高空戰術深藍
-  grad.addColorStop(0.55, '#4a3525'); // 硝煙戰場棕金
-  grad.addColorStop(0.85, '#9a3412'); // 地平線烽火橘紅
-  grad.addColorStop(1.0, '#292524');
-  sctx.fillStyle = grad;
-  sctx.fillRect(0, 0, 256, 256);
-
+  // 1. 透明 3D 場景，完美透出後方戰壕烽火背景圖
   scene = new THREE.Scene();
-  scene.background = new THREE.CanvasTexture(skyCv);
 
   camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 150);
   const updateCam = () => {
@@ -92,49 +80,26 @@ function start3D(retry = 0) {
   };
   updateCam();
 
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  // 開啟 alpha: true 讓背景完全透明
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
   renderer.setSize(w, h);
   box.appendChild(renderer.domElement);
 
-  // 2. 明亮戰場光影
-  scene.add(new THREE.AmbientLight(0xffedd5, 0.95));
+  // 2. 戰場暖橘烽火光影
+  scene.add(new THREE.AmbientLight(0xffedd5, 1.0));
   const fireLight = new THREE.PointLight(0xff7b29, 1.5, 45);
   fireLight.position.set(-10, 8, -10);
   scene.add(fireLight);
 
-  const spotLight = new THREE.DirectionalLight(0xffffff, 0.9);
+  const spotLight = new THREE.DirectionalLight(0xffffff, 0.95);
   spotLight.position.set(6, 18, 10);
   scene.add(spotLight);
 
-  // 3. 戰場地形大地與環繞山脈
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(100, 100),
-    new THREE.MeshStandardMaterial({ color: 0x3b332b, roughness: 0.85 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.52;
-  scene.add(ground);
-
-  const gridHelper = new THREE.GridHelper(60, 36, 0x92400e, 0x57534e);
-  gridHelper.position.y = -0.5;
-  scene.add(gridHelper);
-
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    const rad = 18 + (i % 3) * 2.5;
-    const hill = new THREE.Mesh(
-      new THREE.ConeGeometry(4.2 + (i % 2) * 1.5, 4.5 + (i % 3) * 1.8, 5),
-      new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.9 })
-    );
-    hill.position.set(Math.cos(a) * rad, 1.6, Math.sin(a) * rad);
-    hill.rotation.y = a;
-    scene.add(hill);
-  }
-
-  // 4. 軍用重裝沙盤底座
+  // 3. 軍用重裝沙盤底座（懸浮於戰場上方）
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(6.6, 0.45, 14.0),
-    new THREE.MeshStandardMaterial({ color: 0x3f4e3a, roughness: 0.45, metalness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0x3f4e3a, roughness: 0.45, metalness: 0.35 })
   );
   base.position.y = -0.26;
   scene.add(base);
@@ -150,14 +115,14 @@ function start3D(retry = 0) {
     scene.add(tile);
   }
 
-  // 5. 戰場飄浮火星餘燼粒子
-  const emberCount = 80;
+  // 4. 戰場飄浮火星餘燼粒子（與背景烽火完美融合）
+  const emberCount = 70;
   const emberGeo = new THREE.BufferGeometry();
   const emberPos = new Float32Array(emberCount * 3);
   for (let i = 0; i < emberCount; i++) {
-    emberPos[i*3] = (Math.random() - 0.5) * 24;
-    emberPos[i*3+1] = Math.random() * 11;
-    emberPos[i*3+2] = (Math.random() - 0.5) * 24;
+    emberPos[i*3] = (Math.random() - 0.5) * 20;
+    emberPos[i*3+1] = Math.random() * 10;
+    emberPos[i*3+2] = (Math.random() - 0.5) * 20;
   }
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
   const embers = new THREE.Points(
@@ -165,6 +130,7 @@ function start3D(retry = 0) {
     new THREE.PointsMaterial({ color: 0xfb923c, size: 0.18, transparent: true, opacity: 0.9 })
   );
   scene.add(embers);
+
 
   raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
   const dom = renderer.domElement;
