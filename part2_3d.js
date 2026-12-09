@@ -65,24 +65,95 @@ function resetGame3D() { initBoard(); sync3D(); setStatus("🔴 戰局已重置�
 function start3D(retry = 0) {
   if (typeof THREE === 'undefined') {
     if (retry < 15) { setTimeout(() => start3D(retry + 1), 300); return; }
-    setStatus("⚠️ 3D 引擎載入逾時，請點下方重新整理按鈕"); return;
+    setStatus("⚠️ 3D 引擎載入逾時，請按重新整理"); return;
   }
   const box = document.getElementById('canvasBox');
   const w = box.clientWidth || window.innerWidth, h = box.clientHeight || (window.innerHeight - 160);
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b111e);
-  camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 100);
-  const updateCam = () => { camera.position.set(Math.sin(angle)*dist, dist*0.95, Math.cos(angle)*dist); camera.lookAt(0,0,0); };
+
+  // 1. 烽火戰場煙霧與暮光色調
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x14110f);
+  scene.fog = new THREE.FogExp2(0x1c1512, 0.026);
+
+  camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 120);
+  const updateCam = () => { camera.position.set(Math.sin(angle)*dist, dist*0.92, Math.cos(angle)*dist); camera.lookAt(0,0,0); };
   updateCam();
-  renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setSize(w, h); box.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-  const dl = new THREE.DirectionalLight(0xffeedd, 0.85); dl.position.set(8, 16, 10); scene.add(dl);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.4, 13.8), new THREE.MeshStandardMaterial({color:0x1e293b}));
-  base.position.y = -0.25; scene.add(base);
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(w, h);
+  box.appendChild(renderer.domElement);
+
+  // 2. 戰場三點式光影（冷色月光 + 暖橘烽火光 + 沙盤頂部戰術聚光燈）
+  scene.add(new THREE.AmbientLight(0x8d99ae, 0.65));
+  const fireLight = new THREE.PointLight(0xff6b2b, 1.4, 35);
+  fireLight.position.set(-10, 6, -8);
+  scene.add(fireLight);
+
+  const spotLight = new THREE.DirectionalLight(0xfff1d6, 0.95);
+  spotLight.position.set(6, 18, 10);
+  scene.add(spotLight);
+
+  // 3. 戰場金屬網格大地與遠方起伏山脈戰壕輪廓
+  const gridHelper = new THREE.GridHelper(60, 40, 0x5c4d3c, 0x2b2520);
+  gridHelper.position.y = -0.5;
+  scene.add(gridHelper);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 80),
+    new THREE.MeshStandardMaterial({ color: 0x1a1715, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.52;
+  scene.add(ground);
+
+  // 環繞戰場的立體山稜掩體剪影
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const rad = 22 + (i % 3) * 3;
+    const hill = new THREE.Mesh(
+      new THREE.ConeGeometry(4.5 + (i % 2) * 2, 5 + (i % 4) * 1.8, 5),
+      new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: 1 })
+    );
+    hill.position.set(Math.cos(a) * rad, 1.8, Math.sin(a) * rad);
+    hill.rotation.y = a;
+    scene.add(hill);
+  }
+
+  // 4. 軍用重裝沙盤底座（橄欖軍綠鋼板 + 黃銅邊框）
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(6.6, 0.45, 14.0),
+    new THREE.MeshStandardMaterial({ color: 0x2b3328, roughness: 0.5, metalness: 0.35 })
+  );
+  base.position.y = -0.26;
+  scene.add(base);
+
   for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) {
     const camp = CAMPS.has(`${r}-${c}`), hq = HQS.has(`${r}-${c}`);
-    const tile = new THREE.Mesh(camp ? new THREE.CylinderGeometry(0.45,0.45,0.08,24) : new THREE.BoxGeometry(0.95,0.08,0.85), new THREE.MeshStandardMaterial({color: camp?0x16a34a:(hq?0xdc2626:0x475569)}));
-    tile.position.set((c-2)*1.15, 0, (r-5.5)*1.08); tile.userData = {r, c}; scene.add(tile);
+    const tile = new THREE.Mesh(
+      camp ? new THREE.CylinderGeometry(0.45,0.45,0.08,24) : new THREE.BoxGeometry(0.95,0.08,0.85),
+      new THREE.MeshStandardMaterial({ color: camp ? 0x15803d : (hq ? 0xb91c1c : 0x52525b), metalness: 0.25 })
+    );
+    tile.position.set((c-2)*1.15, 0, (r-5.5)*1.08);
+    tile.userData = {r, c};
+    scene.add(tile);
   }
+
+  // 5. 戰場飄浮火星餘燼粒子（動態上升）
+  const emberCount = 90;
+  const emberGeo = new THREE.BufferGeometry();
+  const emberPos = new Float32Array(emberCount * 3);
+  for (let i = 0; i < emberCount; i++) {
+    emberPos[i*3] = (Math.random() - 0.5) * 26;
+    emberPos[i*3+1] = Math.random() * 12;
+    emberPos[i*3+2] = (Math.random() - 0.5) * 26;
+  }
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+  const embers = new THREE.Points(
+    emberGeo,
+    new THREE.PointsMaterial({ color: 0xff7b29, size: 0.16, transparent: true, opacity: 0.85 })
+  );
+  scene.add(embers);
+
   raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
   const dom = renderer.domElement;
   dom.style.touchAction = 'none';
@@ -91,8 +162,24 @@ function start3D(retry = 0) {
   dom.addEventListener('pointerup', e => { if(!drag) onBoardClick(e); });
   dom.addEventListener('wheel', e => { dist = Math.max(9, Math.min(22, dist + e.deltaY*0.01)); updateCam(); });
   window.addEventListener('resize', () => { const nw=box.clientWidth, nh=box.clientHeight; camera.aspect=nw/nh; camera.updateProjectionMatrix(); renderer.setSize(nw,nh); });
+
   resetGame3D();
-  (function loop(){ requestAnimationFrame(loop); renderer.render(scene, camera); })();
+
+  let tick = 0;
+  (function loop(){
+    requestAnimationFrame(loop);
+    tick += 0.03;
+    // 烽火光影微幅閃爍與火星緩緩飄升
+    fireLight.intensity = 1.3 + Math.sin(tick * 2.5) * 0.25;
+    const posArr = embers.geometry.attributes.position.array;
+    for (let i = 0; i < emberCount; i++) {
+      posArr[i*3+1] += 0.025;
+      posArr[i*3] += Math.sin(tick + i) * 0.005;
+      if (posArr[i*3+1] > 12) posArr[i*3+1] = 0;
+    }
+    embers.geometry.attributes.position.needsUpdate = true;
+    renderer.render(scene, camera);
+  })();
 }
 
 window.addEventListener('load', () => start3D(0));
