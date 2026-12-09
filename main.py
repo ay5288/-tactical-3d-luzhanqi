@@ -43,7 +43,19 @@ async def page_game():
 
 @app.post("/api/coach")
 async def api_coach(req: CoachReq):
-    return {"advice": core.ask_tactical_coach(req.board_summary, req.question)}
+    advice = core.ask_tactical_coach(req.board_summary, req.question)
+    audio_url = None
+    try:
+        clean = "".join(c for c in advice if c.isalnum() or c in "，。！？、：；「」() \n")
+        if clean.strip():
+            fname = f"coach_{uuid.uuid4().hex[:8]}.mp3"
+            comm = edge_tts.Communicate(clean, "zh-TW-HsiaoChenNeural", rate="+5%")
+            await comm.save(fname)
+            audio_url = f"/static/{fname}"
+    except Exception as e:
+        print("語音生成略過:", e)
+    return {"advice": advice, "audio_url": audio_url}
+
 
 @app.post("/api/verify_vip")
 async def api_verify_vip(req: VipReq):
