@@ -6,110 +6,132 @@
 <title>3D 戰術陸軍棋・豪華指揮官版</title>
 <script src="/static/three.min.js"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
-    background: linear-gradient(rgba(12, 10, 9, 0.25), rgba(12, 10, 9, 0.45)), url('/static/battle_bg.jpg?v=3') center/cover no-repeat fixed;
-    color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    background: radial-gradient(circle at center, rgba(15,12,10,0.12) 0%, rgba(10,8,7,0.58) 100%),
+                url('/static/battle_bg.jpg?v=10') center/cover no-repeat fixed;
+    color: #f8fafc; height: 100vh; width: 100vw; overflow: hidden; position: relative;
   }
-  .top-nav {
-    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px);
-    border-bottom: 1.5px solid rgba(251, 191, 36, 0.35);
-    padding: 8px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; z-index: 10;
+  #canvasBox { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab; }
+
+  /* 懸浮玻璃 HUD 頂部列 */
+  .hud-top {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
   }
-  .brand-box { display: flex; align-items: center; gap: 10px; }
-  .brand { font-size: 16px; font-weight: 800; color: #fbbf24; letter-spacing: 0.5px; }
-  .rank-badge { background: linear-gradient(135deg, #b45309, #78350f); border: 1px solid #fcd34d; color: #fef3c7; font-size: 12px; padding: 3px 10px; border-radius: 12px; font-weight: 700; }
-  .status-pill { background: rgba(30, 41, 59, 0.9); border: 1px solid #475569; padding: 5px 12px; border-radius: 20px; font-size: 13px; color: #38bdf8; font-weight: 700; }
-  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
-  button { padding: 6px 11px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; font-size: 12.5px; transition: 0.2s; }
-  button:active { transform: scale(0.96); }
-  .btn-lobby { background: #475569; color: #fff; }
-  .btn-vip { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1e1b18; }
-  .btn-prop { background: #1e3a8a; border: 1px solid #60a5fa; color: #dbeafe; }
-  .btn-coach { background: linear-gradient(135deg, #059669, #047857); color: #fff; }
-  .btn-sound { background: #0284c7; color: #fff; }
-
-  #canvasBox { flex: 1; width: 100%; position: relative; cursor: grab; background: transparent; }
-
-  .bottom-panel {
-    background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(12px);
-    border-top: 1.5px solid rgba(251, 191, 36, 0.3); padding: 8px 14px; z-index: 10;
+  .hud-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px);
+    border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 14px; padding: 6px 12px;
+    pointer-events: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
   }
-  .props-bar { display: flex; gap: 8px; margin-bottom: 6px; overflow-x: auto; padding-bottom: 2px; }
-  .coach-text { font-size: 13.5px; color: #e2e8f0; line-height: 1.5; max-height: 52px; overflow-y: auto; }
+  .brand { font-size: 15px; font-weight: 900; color: #fbbf24; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+  .rank-badge { background: linear-gradient(135deg, #d97706, #92400e); border: 1px solid #fde047; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 700; }
+  .score-strip {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(9, 13, 22, 0.68); backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 4px 12px;
+    font-size: 11.5px; pointer-events: auto;
+  }
+  .status-banner {
+    align-self: center; background: rgba(15, 23, 42, 0.82); border: 1px solid #38bdf8;
+    color: #7dd3fc; padding: 4px 14px; border-radius: 20px; font-size: 12.5px; font-weight: 700;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5); pointer-events: auto; text-align: center;
+  }
 
-  /* 商業豪華版開局大廳與彈窗 */
-  .overlay { display: flex; position: fixed; inset: 0; background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(8px); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
+  button { padding: 5px 10px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; font-size: 12px; transition: 0.15s; }
+  button:active { transform: scale(0.94); }
+  .btn-glass { background: rgba(51, 65, 85, 0.85); border: 1px solid rgba(148,163,184,0.3); color: #f8fafc; }
+  .btn-vip { background: linear-gradient(135deg, #fbbf24, #d97706); color: #1c1917; }
+  .btn-prop { background: rgba(30, 58, 138, 0.85); border: 1px solid #60a5fa; color: #dbeafe; }
+  .btn-coach { background: linear-gradient(135deg, #10b981, #047857); color: #fff; }
+
+  /* 懸浮玻璃 HUD 底部戰術面板 */
+  .hud-bottom {
+    position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 10;
+    background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px);
+    border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 16px; padding: 8px 12px;
+    box-shadow: 0 -6px 24px rgba(0,0,0,0.5);
+  }
+  .props-bar { display: flex; gap: 6px; margin-bottom: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .props-bar button { white-space: nowrap; flex-shrink: 0; }
+  .coach-text { font-size: 13px; color: #f1f5f9; line-height: 1.45; max-height: 46px; overflow-y: auto; }
+
+  /* 彈窗樣式 */
+  .overlay { display: flex; position: fixed; inset: 0; background: rgba(6, 9, 16, 0.84); backdrop-filter: blur(8px); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
   .lobby-card {
-    background: linear-gradient(145deg, #1e293b, #0f172a); border: 2px solid #fbbf24;
-    border-radius: 20px; max-width: 480px; width: 100%; padding: 24px; text-align: center;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+    background: linear-gradient(155deg, #1e293b, #0f172a); border: 2px solid #fbbf24;
+    border-radius: 22px; max-width: 440px; width: 100%; padding: 22px; text-align: center;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
   }
-  .lobby-title { font-size: 24px; font-weight: 900; color: #fbbf24; margin-bottom: 6px; }
-  .lobby-sub { font-size: 13.5px; color: #94a3b8; margin-bottom: 18px; }
-  .opt-row { text-align: left; margin-bottom: 14px; }
-  .opt-row label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; font-weight: 700; }
-  select, input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; }
-  .start-btn { width: 100%; padding: 13px; font-size: 16px; border-radius: 12px; background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff; margin-top: 8px; box-shadow: 0 8px 24px rgba(220, 38, 38, 0.4); }
+  .lobby-title { font-size: 22px; font-weight: 900; color: #fbbf24; margin-bottom: 6px; }
+  .lobby-sub { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+  .opt-row { text-align: left; margin-bottom: 12px; }
+  .opt-row label { display: block; font-size: 12.5px; color: #cbd5e1; margin-bottom: 5px; font-weight: 700; }
+  select, input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #090d16; color: #fff; font-size: 14px; }
+  .start-btn { width: 100%; padding: 12px; font-size: 15.5px; border-radius: 12px; background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff; margin-top: 8px; box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45); }
 </style>
 </head>
 <body>
-<div class="top-nav">
-  <div class="brand-box">
-    <div class="brand">🎖️ 3D 戰術陸軍棋</div>
-    <span class="rank-badge" id="rankBadge">🏅 列兵 (0勝)</span>
-  </div>
-  <div class="status-pill" id="statusBar">準備部署戰場...</div>
-  <div class="btn-group">
-    <button class="btn-lobby" onclick="openLobby()">⚙️ 模式/大廳</button>
-    <button class="btn-vip" id="vipBtn" onclick="openVipModal()">👑 VIP通行證</button>
-    <button class="btn-sound" id="soundBtn" onclick="toggleAudio()">🔊 音效</button>
-  </div>
-</div>
-<div id="warScoreBar" style="background:rgba(15,23,42,0.85); border-bottom:1px solid #334155; padding:4px 14px; font-size:12px; display:flex; justify-content:space-between; color:#cbd5e1; z-index:9;">
-  <span id="redScoreTxt">🔴 紅軍存活：25 子</span>
-  <span id="deadListTxt" style="color:#fbbf24; max-width:52%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">戰損：尚無陣亡</span>
-  <span id="blueScoreTxt">🔵 藍軍存活：25 子</span>
-</div>
 
 <div id="canvasBox"></div>
 
-<div class="bottom-panel">
-  <div class="props-bar">
-    <button class="btn-coach" onclick="askCoach()">🎙️ AI 戰術副官指導</button>
-    <button class="btn-prop" onclick="useRadarProp()">📡 天眼偵察 (VIP)</button>
-    <button class="btn-prop" onclick="useUndoProp()">⏪ 戰術悔棋 (VIP)</button>
-    <button class="btn-prop" id="autoBtn" onclick="toggleAutoPlay()">🤖 AI託管：關</button>
-    <button class="btn-lobby" onclick="document.getElementById('guideModal').style.display='flex'">📖 鐵路與階級圖鑑</button>
+<div class="hud-top">
+  <div class="hud-row">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span class="brand">🎖️ 3D 戰術陸軍棋</span>
+      <span class="rank-badge" id="rankBadge">🏅 列兵 (0勝)</span>
+    </div>
+    <div style="display:flex; gap:5px;">
+      <button class="btn-glass" onclick="resetCameraView()">🎯 視角</button>
+      <button class="btn-glass" onclick="openLobby()">⚙️ 模式</button>
+      <button class="btn-vip" id="vipBtn" onclick="openVipModal()">👑 VIP</button>
+      <button class="btn-glass" id="soundBtn" onclick="toggleAudio()">🔊</button>
+    </div>
   </div>
-  <div class="coach-text" id="coachOutput">指揮官，歡迎進入《3D 戰術陸軍棋豪華版》！支援正統鐵路網奔襲、3D 爆破特效與 AI 戰術語音分析。</div>
+
+  <div class="score-strip">
+    <span id="redScoreTxt" style="color:#fca5a5; font-weight:700;">🔴 紅軍：25</span>
+    <span id="deadListTxt" style="color:#fbbf24; max-width:52%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">戰損：尚無陣亡</span>
+    <span id="blueScoreTxt" style="color:#93c5fd; font-weight:700;">🔵 藍軍：25</span>
+  </div>
+
+  <div class="status-banner" id="statusBar">準備部署戰場...</div>
 </div>
 
-<!-- 豪華版開局大廳 -->
+<div class="hud-bottom">
+  <div class="props-bar">
+    <button class="btn-coach" onclick="askCoach()">🎙️ AI 參謀指導</button>
+    <button class="btn-prop" id="autoBtn" onclick="toggleAutoPlay()">🤖 AI託管：關</button>
+    <button class="btn-prop" onclick="useRadarProp()">📡 天眼偵察</button>
+    <button class="btn-prop" onclick="useUndoProp()">⏪ 悔棋</button>
+    <button class="btn-glass" onclick="document.getElementById('guideModal').style.display='flex'">📖 圖鑑</button>
+  </div>
+  <div class="coach-text" id="coachOutput">指揮官，拖曳螢幕可 360° 旋轉沙盤，雙指捏合縮放，點擊棋子即可調兵遣將！</div>
+</div>
+
+<!-- 開局大廳 -->
 <div class="overlay" id="lobbyModal">
   <div class="lobby-card">
-    <div class="lobby-title">🎖️ 3D 戰術陸軍棋・豪華版</div>
-    <div class="lobby-sub">全 3D 戰場沙盤 × 正統鐵路機動 × AI 語音戰術參謀</div>
-
+    <div class="lobby-title">🎖️ 3D 戰術陸軍棋・旗艦版</div>
+    <div class="lobby-sub">全螢幕沉浸 3D 戰場 × 正統鐵路機動 × AI 語音參謀</div>
     <div class="opt-row">
-      <label>⚔️ 選擇作戰模式：</label>
+      <label>⚔️ 作戰模式：</label>
       <select id="gameMode">
-        <option value="classic_snake" selected>🏰 經典布陣：鋼鐵長蛇陣（明棋戰略＋鐵路奔襲）</option>
-        <option value="classic_guard">🛡️ 經典布陣：雙翼護旗陣（重兵守旗＋工兵迂迴）</option>
-        <option value="flip">🎲 休閒快戰：暗棋翻棋模式（隨機偵察＋即時遭遇戰）</option>
+        <option value="classic_snake" selected>🏰 經典布陣：鋼鐵長蛇陣（可自由調換布陣）</option>
+        <option value="classic_guard">🛡️ 經典布陣：雙翼護旗陣（重兵守旗＋鐵路迂迴）</option>
+        <option value="flip">🎲 休閒快戰：暗棋翻棋模式（隨機偵察遭遇戰）</option>
       </select>
     </div>
-
     <div class="opt-row">
-      <label>🤖 敵軍 AI 指揮官強度：</label>
+      <label>🤖 敵軍 AI 強度：</label>
       <select id="aiDifficulty">
-        <option value="easy">🌱 新兵訓練營（適合新手熟悉規則）</option>
+        <option value="easy">🌱 新兵訓練營（適合新手體驗）</option>
         <option value="normal" selected>⚔️ 鐵血上校（標準戰術對決）</option>
         <option value="hard">🔥 戰神元帥（高階算計＋主動排雷）</option>
       </select>
     </div>
-
     <div class="opt-row">
       <label>🎨 3D 棋子塗裝皮膚：</label>
       <select id="skinSelect">
@@ -117,49 +139,54 @@
         <option value="vip_gold">👑 豪華黑金帝王塗裝（需啟用 VIP 通行證）</option>
       </select>
     </div>
-
     <button class="start-btn" onclick="launchBattle()">🚀 立即進入 3D 戰場開戰！</button>
   </div>
 </div>
 
-<!-- VIP 通行證兌換視窗 -->
+<!-- VIP 兌換視窗 -->
 <div class="overlay" id="vipModal" style="display:none;" onclick="this.style.display='none'">
   <div class="lobby-card" onclick="event.stopPropagation()">
     <div class="lobby-title">👑 豪華版 VIP 通行證</div>
-    <div class="lobby-sub">解鎖「黑金帝王 3D 皮膚」、「天眼偵察透視」與「無限戰術悔棋」</div>
+    <div class="lobby-sub">解鎖「黑金帝王 3D 皮膚」、「天眼偵察」與「無限戰術悔棋」</div>
     <div class="opt-row">
-      <label>🔑 輸入您的 VIP 專屬序號（免費測試碼：WAR2026VIP）：</label>
+      <label>🔑 輸入 VIP 序號（免費測試碼：WAR2026VIP）：</label>
       <input type="text" id="vipCodeInput" placeholder="請輸入如 WAR-XXXXXX">
     </div>
-    <button class="start-btn" onclick="activateVip()">✨ 立即驗證並啟用 VIP 特權</button>
-    <button class="btn-lobby" style="width:100%; margin-top:10px; padding:10px;" onclick="document.getElementById('vipModal').style.display='none'">稍後再說</button>
+    <button class="start-btn" onclick="activateVip()">✨ 立即啟用 VIP 特權</button>
+    <button class="btn-glass" style="width:100%; margin-top:10px; padding:10px;" onclick="document.getElementById('vipModal').style.display='none'">關閉</button>
+  </div>
+</div>
+
+<!-- 勝利/戰敗榮耀結算彈窗 -->
+<div class="overlay" id="resultModal" style="display:none;">
+  <div class="lobby-card">
+    <div style="font-size:48px; margin-bottom:6px;" id="resultIcon">🏆</div>
+    <div class="lobby-title" id="resultTitle">戰役大捷！</div>
+    <div class="lobby-sub" id="resultDesc" style="color:#e2e8f0; font-size:14px; line-height:1.6;"></div>
+    <button class="start-btn" onclick="document.getElementById('resultModal').style.display='none'; openLobby();">⚔️ 再戰一局</button>
   </div>
 </div>
 
 <!-- 規則圖鑑視窗 -->
 <div class="overlay" id="guideModal" style="display:none;" onclick="this.style.display='none'">
   <div class="lobby-card" style="text-align:left;" onclick="event.stopPropagation()">
-    <div class="lobby-title" style="font-size:20px;">📖 正統陸軍棋作戰手冊</div>
-    <p style="font-size:13.5px; line-height:1.75; margin-bottom:12px;">
+    <div class="lobby-title" style="font-size:19px;">📖 正統陸軍棋作戰手冊</div>
+    <p style="font-size:13px; line-height:1.7; margin-bottom:12px;">
       • <b>階級大小：</b>司令(9) ＞ 軍長(8) ＞ 師長(7) ＞ 旅長(6) ＞ 團長(5) ＞ 營長(4) ＞ 連長(3) ＞ 排長(2) ＞ 工兵(1)。<br>
-      • <b>銀色鐵路網：</b>一般棋子在鐵路上可直線無阻礙奔襲任意格數；<b>工兵(1)在鐵路上更可自由轉彎</b>！<br>
-      • <b>工兵與地雷：</b>地雷不能移動，除工兵(1)可無傷挖除地雷外，其餘將領撞上地雷皆同歸於盡。<br>
+      • <b>銀色鐵路網：</b>一般棋子在鐵路上可直線奔襲任意格數；<b>工兵(1)在鐵路上可自由轉彎</b>！<br>
+      • <b>工兵與地雷：</b>除工兵(1)可無傷挖除地雷外，其餘將領撞上地雷皆同歸於盡。<br>
       • <b>炸彈：</b>與任何敵方棋子相撞皆「同歸於盡」。<br>
-      • <b>綠色圓形行營：</b>無敵安全區，敵方不可攻擊進入行營的棋子。<br>
-      • <b>勝利條件：</b>奪取對方大本營「軍旗」或消滅對方所有可移動棋子即獲勝！
+      • <b>綠色圓環行營：</b>無敵安全區，敵方不可攻擊行營內棋子。<br>
+      • <b>勝利條件：</b>奪取對方「軍旗」或消滅對方所有可移動棋子即獲勝！
     </p>
-    <button class="start-btn" onclick="document.getElementById('guideModal').style.display='none'">了解，返回戰場！</button>
+    <button class="start-btn" onclick="document.getElementById('guideModal').style.display='none'">返回戰場！</button>
   </div>
 </div>
 
-<script src="/static/deluxe_sfx.js?v=9"></script>
-<script src="/static/deluxe_logic.js?v=9"></script>
-<script src="/static/deluxe_pieces.js?v=9"></script>
-<script src="/static/deluxe_3d.js?v=9"></script>
+<script src="/static/deluxe_sfx.js?v=10"></script>
+<script src="/static/deluxe_logic.js?v=10"></script>
+<script src="/static/deluxe_pieces.js?v=10"></script>
+<script src="/static/deluxe_3d.js?v=10"></script>
+<script src="/static/deluxe_hud.js?v=10"></script>
 </body>
 </html>
-
-
-
-
-
