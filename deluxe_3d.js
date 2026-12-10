@@ -35,7 +35,8 @@ const baseInner = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.22, 13.9), new THR
 
   for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) {
     const camp = CAMPS.has(`${r}-${c}`), hq = HQS.has(`${r}-${c}`), wx = (c-2)*1.15, wz = (r-5.5)*1.08;
-    const tile = new THREE.Mesh(camp ? new THREE.CylinderGeometry(0.46,0.5,0.09,16) : new THREE.BoxGeometry(0.92,0.07,0.82), new THREE.MeshStandardMaterial({ color: camp?0x15803d:(hq?0xdc2626:0x334155), metalness: 0.3 }));
+    const tile = new THREE.Mesh(camp ? new THREE.CylinderGeometry(0.46,0.5,0.09,16) : new THREE.BoxGeometry(0.92,0.07,0.82), new THREE.MeshStandardMaterial({ color: camp?0x22c55e:(hq?0xef4444:0x94a3b8), metalness: 0.2 }));
+
     tile.position.set(wx, 0, wz); tile.userData = {r, c}; scene.add(tile);
   }
 
