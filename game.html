@@ -67,6 +67,11 @@
     <button class="btn-sound" id="soundBtn" onclick="toggleAudio()">🔊 音效</button>
   </div>
 </div>
+<div id="warScoreBar" style="background:rgba(15,23,42,0.85); border-bottom:1px solid #334155; padding:4px 14px; font-size:12px; display:flex; justify-content:space-between; color:#cbd5e1; z-index:9;">
+  <span id="redScoreTxt">🔴 紅軍存活：25 子</span>
+  <span id="deadListTxt" style="color:#fbbf24; max-width:52%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">戰損：尚無陣亡</span>
+  <span id="blueScoreTxt">🔵 藍軍存活：25 子</span>
+</div>
 
 <div id="canvasBox"></div>
 
@@ -75,6 +80,7 @@
     <button class="btn-coach" onclick="askCoach()">🎙️ AI 戰術副官指導</button>
     <button class="btn-prop" onclick="useRadarProp()">📡 天眼偵察 (VIP)</button>
     <button class="btn-prop" onclick="useUndoProp()">⏪ 戰術悔棋 (VIP)</button>
+    <button class="btn-prop" id="autoBtn" onclick="toggleAutoPlay()">🤖 AI託管：關</button>
     <button class="btn-lobby" onclick="document.getElementById('guideModal').style.display='flex'">📖 鐵路與階級圖鑑</button>
   </div>
   <div class="coach-text" id="coachOutput">指揮官，歡迎進入《3D 戰術陸軍棋豪華版》！支援正統鐵路網奔襲、3D 爆破特效與 AI 戰術語音分析。</div>
