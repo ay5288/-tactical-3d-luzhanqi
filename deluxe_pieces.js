@@ -27,9 +27,15 @@ function makeTex(txt, rank, bg, bd, txtCol = '#ffffff') {
   ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(128, 128, 92, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3;
   ctx.fillStyle = txtCol; ctx.font = 'bold 82px "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(txt, 128, rank >= 1 && rank <= 9 ? 118 : 130);
+
   if (rank >= 1 && rank <= 9) {
     ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = bd;
     ctx.fillText(rank >= 8 ? '★★★' : (rank >= 5 ? '★★' : (rank === 1 ? '🛠️工兵' : '★')), 128, 184);
@@ -53,7 +59,8 @@ function sync3D() {
       bodyCol = p.s === 'red' ? 0x7f1d1d : 0x1e3a8a; rimCol = p.s === 'red' ? 0xfbbf24 : 0x38bdf8;
     }
     const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, metalness: 0.55, roughness: 0.3 });
-    const bodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.49, 0.26, 8), [bodyMat, new THREE.MeshStandardMaterial({ map: tex }), bodyMat]);
+    const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0.0 });
+    const bodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.49, 0.26, 8), [bodyMat, topMat, bodyMat]);
     bodyMesh.rotation.y = Math.PI / 8; group.add(bodyMesh);
 
     const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 8, 8), new THREE.MeshStandardMaterial({ color: rimCol, metalness: 0.85, roughness: 0.2 }));
