@@ -12,12 +12,14 @@ function start3D(retry = 0) {
   updateCam();
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0); renderer.setSize(w, h); box.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffedd5, 1.05));
-  const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(6, 18, 10); scene.add(dl);
+scene.add(new THREE.AmbientLight(0xffffff, 1.65));
+const dl1 = new THREE.DirectionalLight(0xfffbeb, 1.35); dl1.position.set(8, 20, 12); scene.add(dl1);
+const dl2 = new THREE.DirectionalLight(0xe0f2fe, 0.85); dl2.position.set(-8, 16, -12); scene.add(dl2);
 
-  const baseOuter = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.42, 14.5), new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.4, metalness: 0.65 }));
-  baseOuter.position.y = -0.32; scene.add(baseOuter);
-  const baseInner = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.22, 13.9), new THREE.MeshStandardMaterial({ color: 0x293226, roughness: 0.55, metalness: 0.3 }));
+const baseOuter = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.42, 14.5), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.35, metalness: 0.55 }));
+baseOuter.position.y = -0.32; scene.add(baseOuter);
+const baseInner = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.22, 13.9), new THREE.MeshStandardMaterial({ color: 0x4d6b47, roughness: 0.45, metalness: 0.2 }));
+
   baseInner.position.y = -0.12; scene.add(baseInner);
 
   [[-3.35,-7.05],[3.35,-7.05],[-3.35,7.05],[3.35,7.05]].forEach(([tx, tz]) => {
